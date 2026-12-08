@@ -78,6 +78,11 @@ bool ReadBattery(const HidColl& c, bool vgn, int& percent, bool& charging) {
     std::vector<BYTE> r;
     while ((LONGLONG)end - (LONGLONG)GetTickCount64() > 0) {
         int n = d.Read(r, 100);
+        // A sleeping 2.4 GHz keyboard is answered for by its receiver with 0xFF where the command
+        // belongs (measured on a VGN N75 Pro on 320F:5088: 04 <seq> FF 06 00 ...). That is a final
+        // answer, not a stray report: stop waiting instead of spending the full 2.5 s and then
+        // asking again half a minute later while the keyboard is still parked.
+        if (n >= 4 && r[0] == 0x04 && r[1] == (BYTE)(seq & 0xFF) && r[2] == (BYTE)(seq >> 8) && r[3] == 0xFF) return false;
         if (n < 10 || r[0] != 0x04 || r[1] != (BYTE)(seq & 0xFF) || r[2] != (BYTE)(seq >> 8) || r[3] != 0x1A || r[5] || r[6])
             continue;
         if (r[8] > 100 || r[9] > 2) return false;

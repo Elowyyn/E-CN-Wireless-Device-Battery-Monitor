@@ -90,6 +90,25 @@ All offsets are relative to the reply **after** the report id is stripped.
   `GetPowerSupply` (138) over a *feature* report, which needs `SetFeature` first. It is the next
   candidate; the ids are in the reverse-engineering repo's table.
 
+## Keyboards on the Evision receiver (`320F:5088`)
+
+The `Weisheng` VGN keyboards (S99, V98 Pro / V98 Pro V2, N75 Pro, VXE75 / VXE75 V2, VXE V87) are
+also sold on the shared Evision 2.4 GHz receiver `320F:5088` and its cable `320F:5055`. That
+path is not handled here but in `src/drivers/atk_keyboard.cpp` (Evision output report `04`,
+command `1A` on `FF1C:0092`), the same protocol ATK HUB uses for the V75X.
+
+Measured on a VGN N75 Pro on `320F:5088` (receiver product string `VGN N75 PRO 2.4G Dongle`,
+manufacturer Telink):
+
+    -> 04 11 01 1A 06 00 ...            (report 04, seq 0x0111, command 1A, VGN variant 06)
+    <- 04 11 01 FF 06 00 00 00 ...      parked keyboard: 0xFF where the command belongs
+
+That reply is exactly the sleeping-keyboard answer described above: the receiver answers on the
+keyboard's behalf, so the level byte is meaningless. The driver treats it as a final "no reading"
+and stops waiting instead of sitting out the 2.5 s window. A woken keyboard echoes the sequence
+and the command and carries the level in byte 8, the charging state in byte 9. In practice the
+N75 Pro stays parked until it is typed on, so most polls report no level and keep the last one.
+
 ## Testing
 
 `tests/vgn_protocol_test.cpp` checks every decoder against frames reconstructed from the client

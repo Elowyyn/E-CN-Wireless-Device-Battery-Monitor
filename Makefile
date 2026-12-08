@@ -168,6 +168,10 @@ test: test-update-core test-update-win test-update-signature
 	./build/logitech_g435_0adf_test.exe
 	$(CXX) $(CXXFLAGS) tests/logitech_c534_wake_test.cpp src/drivers/logitech.cpp -o build/logitech_c534_wake_test.exe
 	./build/logitech_c534_wake_test.exe
+	$(CXX) $(CXXFLAGS) tests/logitech_g304_lightspeed_test.cpp src/drivers/logitech.cpp -o build/logitech_g304_lightspeed_test.exe
+	./build/logitech_g304_lightspeed_test.exe
+	$(CXX) $(CXXFLAGS) tests/atk_vgn_n75_pro_test.cpp src/drivers/atk_keyboard.cpp -o build/atk_vgn_n75_pro_test.exe
+	./build/atk_vgn_n75_pro_test.exe
 	$(CXX) $(CXXFLAGS) tests/logitech_g735_driver_test.cpp src/drivers/logitech_g735.cpp -o build/logitech_g735_driver_test.exe
 	./build/logitech_g735_driver_test.exe
 	$(CXX) -std=c++17 -O2 -Wall -Isrc tests/xenta_protocol_test.cpp src/drivers/xenta_protocol.cpp -o build/xenta_protocol_test.exe
