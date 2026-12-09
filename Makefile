@@ -58,6 +58,8 @@ test: test-update-core test-update-win test-update-signature
 	./build/airpods_protocol_test.exe
 	$(CXX) -std=c++17 -O2 -Wall -Wextra tests/reading_freshness_test.cpp -o build/reading_freshness_test.exe
 	./build/reading_freshness_test.exe
+	$(CXX) -std=c++17 -O2 -Wall -Wextra tests/poll_context_test.cpp -o build/poll_context_test.exe
+	./build/poll_context_test.exe
 	$(CXX) -std=c++17 -O2 -Wall tests/myfinder_layout_test.cpp -o build/myfinder_layout_test.exe
 	./build/myfinder_layout_test.exe
 	$(CXX) $(CXXFLAGS) -static tests/composition_hit_test.cpp -o build/composition_hit_test.exe $(LIBS)

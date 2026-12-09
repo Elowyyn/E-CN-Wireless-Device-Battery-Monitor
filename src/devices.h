@@ -1,5 +1,6 @@
 #pragma once
 #include <string>
+#include <unordered_set>
 #include <vector>
 #include <cstdint>
 #include <utility>
@@ -44,11 +45,11 @@ struct DeviceStatus {
 inline std::vector<DeviceStatus> DedupeByKey(std::vector<DeviceStatus> list) {
     std::vector<DeviceStatus> out;
     out.reserve(list.size());
-    for (auto& s : list) {
-        bool seen = false;
-        for (const auto& k : out) seen = seen || k.key == s.key;
-        if (!seen) out.push_back(std::move(s));
-    }
+    // One entry per key, O(1) on average instead of a linear scan of every collected device.
+    std::unordered_set<std::wstring> seen;
+    seen.reserve(list.size());
+    for (auto& s : list)
+        if (seen.insert(s.key).second) out.push_back(std::move(s));
     return out;
 }
 

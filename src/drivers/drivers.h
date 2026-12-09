@@ -2,7 +2,11 @@
 // Each driver looks at the enumerated HID collections, talks to the devices it recognises and
 // appends what it finds. A driver claims a device (vendor/product id) once it has handled it so
 // that the generic fallbacks further down the chain do not report it twice.
+#include <cstdint>
+#include <functional>
+#include <map>
 #include <set>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -12,6 +16,15 @@
 struct PollContext
 {
     std::vector<HidColl> colls;
+    // Indexes rebuilt by RebuildIndexes() whenever `colls` changes. `Find` and `Products` are
+    // called hundreds of times per poll (once per candidate product across ~120 drivers); a linear
+    // scan of every collection for each call is the main cost of a poll.
+    std::map<USHORT, std::vector<const HidColl*>> byVid_;                    // VID -> collections
+    std::map<std::pair<USHORT, USHORT>, std::vector<const HidColl*>> byVidPid_;  // (VID,PID) -> collections
+    std::set<std::wstring> liveKeys_;  // keys with a connected entry in `out`, for StableKey
+    uint64_t collsSignature_ = 0;  // content fingerprint of the `colls` snapshot the indexes were built from
+    size_t syncedOutSize_ = 0;              // `out` size when liveKeys_ was last synced
+    size_t liveKeyWrites_ = 0;              // bumped when a driver connects an entry in place
     std::set<std::pair<USHORT, USHORT>> claimed;
     std::set<std::wstring> btContainers; // container ids PollBluetooth already reported
     std::vector<DeviceStatus> out;
@@ -20,45 +33,95 @@ struct PollContext
     const std::set<std::wstring>* seenBefore = nullptr;
     bool SeenBefore(const std::wstring &key) const { return seenBefore && seenBefore->count(key) != 0; }
 
+    // Call once after filling/altering `colls` (PollAllDevices does this after the ignored-device filter).
+    // Hash of the identifying fields of every collection. A data-pointer/size fingerprint is not
+    // enough: assigning another same-size vector reuses its buffer, so the index would stay stale.
+    static uint64_t CollsSignature(const std::vector<HidColl>& colls)
+    {
+        uint64_t h = 1469598103934665603ULL;  // FNV-1a offset basis
+        auto mix = [&h](uint64_t v) { h ^= v; h *= 1099511628211ULL; };
+        for (const auto& c : colls) {
+            mix(c.vid);
+            mix(c.pid);
+            mix(c.iface);
+            mix(static_cast<uint64_t>(std::hash<std::wstring>{}(c.path)));
+        }
+        return h;
+    }
+    void RebuildIndexes()
+    {
+        byVid_.clear();
+        byVidPid_.clear();
+        collsSignature_ = CollsSignature(colls);
+        for (const auto& c : colls) {
+            byVid_[c.vid].push_back(&c);
+            byVidPid_[{c.vid, c.pid}].push_back(&c);
+        }
+    }
+    // Tests (and some drivers) assign `colls` directly; rebuild lazily so Find/Products never use a stale index.
+    void EnsureIndexes() const {
+        if (collsSignature_ != CollsSignature(colls))
+            const_cast<PollContext*>(this)->RebuildIndexes();
+    }
+    // Drivers that remove entries from `out` must resync the key index; a later StableKey() will
+    // rebuild from the current contents, so correctness is preserved even without an explicit call.
+    void MarkOutChanged() const {
+        const_cast<PollContext*>(this)->syncedOutSize_ = static_cast<size_t>(-1);
+        const_cast<PollContext*>(this)->liveKeyWrites_ = 0;
+    }
     bool IsClaimed(USHORT vid, USHORT pid) const { return claimed.count({vid, pid}) != 0; }
     void Claim(USHORT vid, USHORT pid) { claimed.insert({vid, pid}); }
+    // Drivers that connect an existing entry in place call this so StableKey keeps its cache.
+    void MarkConnected(const DeviceStatus &s) { liveKeys_.insert(s.key); ++liveKeyWrites_; }
     void Add(const DeviceStatus &s, USHORT vid, USHORT pid)
     {
+        if (s.connected) liveKeys_.insert(s.key);
         out.push_back(s);
+        syncedOutSize_ = out.size();
         if (!out.back().vid) out.back().vid = vid;
         Claim(vid, pid);
     }
     // A device key that stays the same when the receiver moves to another USB port (HID paths change
     // with the port, so they must not be part of a key): `base` for the first such device in this poll,
     // then `base#2`, `base#3` ... for more identical ones. Settings and battery history follow the key.
+    // The set lookup keeps this O(log n) even when many identical devices are present.
     std::wstring StableKey(const std::wstring &base) const
     {
-        auto taken = [&](const std::wstring &k) {
-            for (const auto &s : out)
-                if (s.key == k && s.connected) return true;
-            return false;
-        };
-        if (!taken(base)) return base;
-        for (int n = 2;; ++n)
-            if (!taken(base + L"#" + std::to_wstring(n))) return base + L"#" + std::to_wstring(n);
+        // Drivers that push straight into `out` bypass Add(); resync when the size changed.
+        if (syncedOutSize_ != out.size() || liveKeyWrites_ != 0) {
+            const_cast<PollContext*>(this)->liveKeys_.clear();
+            for (const auto& s : out)
+                if (s.connected) const_cast<PollContext*>(this)->liveKeys_.insert(s.key);
+            const_cast<PollContext*>(this)->syncedOutSize_ = out.size();
+            const_cast<PollContext*>(this)->liveKeyWrites_ = 0;
+        }
+        if (!liveKeys_.count(base)) return base;
+        for (int n = 2;; ++n) {
+            std::wstring k = base + L"#" + std::to_wstring(n);
+            if (!liveKeys_.count(k)) return k;
+        }
     }
     // Distinct (vid, pid) pairs for a vendor that are not claimed yet.
     std::vector<std::pair<USHORT, USHORT>> Products(USHORT vid) const
     {
+        EnsureIndexes();
         std::set<std::pair<USHORT, USHORT>> s;
-        for (const auto &c : colls)
-            if (c.vid == vid && !IsClaimed(c.vid, c.pid))
-                s.insert({c.vid, c.pid});
+        auto it = byVid_.find(vid);
+        if (it == byVid_.end()) return {};
+        for (const auto *c : it->second)
+            if (!IsClaimed(c->vid, c->pid)) s.insert({c->vid, c->pid});
         return {s.begin(), s.end()};
     }
     // Collections of one product, optionally filtered.
     template <class Pred>
     std::vector<const HidColl *> Find(USHORT vid, USHORT pid, Pred pred) const
     {
+        EnsureIndexes();
         std::vector<const HidColl *> r;
-        for (const auto &c : colls)
-            if (c.vid == vid && c.pid == pid && pred(c))
-                r.push_back(&c);
+        auto it = byVidPid_.find({vid, pid});
+        if (it == byVidPid_.end()) return r;
+        for (const auto *c : it->second)
+            if (pred(*c)) r.push_back(c);
         return r;
     }
 };

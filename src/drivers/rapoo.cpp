@@ -162,6 +162,7 @@ void PollRapoo(PollContext& ctx) {
                     int receiverPercent = existing->percent;
                     *existing = s;
                     if (existing->percent < 0) existing->percent = receiverPercent;
+                    if (existing->connected) ctx.MarkConnected(*existing);
                 } else if (existing->percent < 0 && s.percent >= 0) {
                     existing->percent = s.percent;
                 }

@@ -194,6 +194,7 @@ void PollRazer(PollContext& ctx) {
                 existing->connected = true;
                 existing->percent = s.percent;
                 existing->asleep = false;
+                ctx.MarkConnected(*existing);
             }
             existing->charging |= s.charging;
         }

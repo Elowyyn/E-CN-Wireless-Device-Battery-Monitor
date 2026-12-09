@@ -66,6 +66,7 @@ void PollVaxee(PollContext& ctx) {
             ctx.out.erase(std::remove_if(ctx.out.begin(), ctx.out.end(), [&](const DeviceStatus& o) {
                               return o.key == s.key && !o.connected;
                           }), ctx.out.end());
+            ctx.MarkOutChanged();  // keep StableKey's cache in sync after removing stale entries
             s.name = pid == kCable        ? L"ZYGEN NP-01S V2 Wireless"
                      : pid == kReceiver8K ? L"VAXEE 8K Wireless"
                                           : L"VAXEE wireless mouse";
