@@ -60,6 +60,8 @@ test: test-update-core test-update-win test-update-signature
 	./build/reading_freshness_test.exe
 	$(CXX) -std=c++17 -O2 -Wall -Wextra tests/poll_context_test.cpp -o build/poll_context_test.exe
 	./build/poll_context_test.exe
+	$(CXX) -std=c++17 -O2 -Wall -Wextra -Isrc tests/logitech_dpi_test.cpp src/logitech_dpi.cpp -o build/logitech_dpi_test.exe
+	./build/logitech_dpi_test.exe
 	$(CXX) -std=c++17 -O2 -Wall tests/myfinder_layout_test.cpp -o build/myfinder_layout_test.exe
 	./build/myfinder_layout_test.exe
 	$(CXX) $(CXXFLAGS) -static tests/composition_hit_test.cpp -o build/composition_hit_test.exe $(LIBS)

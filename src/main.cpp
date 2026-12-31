@@ -41,6 +41,8 @@
 #include "report.h"
 #include "rename_dialog.h"
 #include "offset_dialog.h"
+#include "dpi_dialog.h"
+#include "logitech_dpi.h"
 #include "widget.h"
 #include "app_version.h"
 #include "update_win.h"
@@ -85,7 +87,7 @@ enum MenuId : UINT {
 enum DeviceCmd : UINT {
     DEV_TOGGLE, DEV_LEFT, DEV_RIGHT, DEV_RENAME, DEV_RESET_NAME, DEV_HISTORY,
     DEV_ALERT_FIRST = 6, DEV_ALERT_DEFAULT = DEV_ALERT_FIRST + 8, DEV_ALERT_OFF,
-    DEV_DASHBOARD = 16, DEV_STRIDE = 32
+    DEV_DASHBOARD = 16, DEV_SENSITIVITY = 17, DEV_STRIDE = 32
 };
 
 const wchar_t* kAppName = L"BatteryHub";
@@ -1465,6 +1467,13 @@ void RenameDevice(const std::wstring& key) {
     UpdateWidget();
 }
 
+void OpenSensitivity(const std::wstring& key) {
+    auto it = g_entries.find(key);
+    if (it == g_entries.end()) return;
+    // The modal editor pumps the message queue; pass by value and don't touch the iterator afterwards.
+    PromptMouseSensitivity(g_hwnd, key, DisplayName(it->second));
+}
+
 void ResetDeviceName(const std::wstring& key) {
     if (!g_aliases.erase(key)) return;
     SaveAliases();
@@ -1582,6 +1591,10 @@ HMENU BuildMenu(MenuIcons& icons, MenuContext& ctx) {
         icons.SetLast(sub, 0xEA8F);  // Ringer
         AppendMenuW(sub, MF_STRING, base + DEV_HISTORY, T(L"Battery history..."));
         icons.SetLast(sub, 0xE81C);  // History
+        if (logitech_dpi::IsSupportedKey(k) && e->st.kind == DeviceKind::Mouse) {
+            AppendMenuW(sub, MF_STRING, base + DEV_SENSITIVITY, T(L"Sensitivity (DPI)..."));
+            icons.SetLast(sub, 0xE9F5);  // Speed / sensitivity
+        }
         AppendMenuW(sub, MF_STRING, base + DEV_DASHBOARD, T(L"View in dashboard..."));
         icons.SetLast(sub, 0xF246);  // ViewDashboard
         std::wstring line = DisplayName(*e) + L"  ·  " + StatusText(*e);
@@ -1946,6 +1959,7 @@ void RunMenuCommand(UINT cmd, const MenuContext& ctx) {
                     case DEV_ALERT_DEFAULT: SetAlertOverride(key, alerts::kUseDefault); break;
                     case DEV_ALERT_OFF: SetAlertOverride(key, alerts::kDisabled); break;
                     case DEV_DASHBOARD: OpenDashboard(key); break;
+                    case DEV_SENSITIVITY: OpenSensitivity(key); break;
                     case DEV_HISTORY: ShowHistory(key); break;
                     default: {
                         UINT slot = (cmd - ID_DEVICE_FIRST) % DEV_STRIDE;

@@ -58,6 +58,18 @@ Windows registry (`Software\WirelessBattery`, `DeviceAliases`), using the stable
 device key. Renaming never changes driver matching, protocol queries, or `--list` /
 `--dump` diagnostic output. No account or network access is needed.
 
+**Mouse sensitivity (DPI), Logitech only:** for a supported Logitech mouse (e.g. the
+G304 / Lightspeed line on its `046D:C53F` receiver) the device submenu shows
+*Sensitivity (DPI)...*. It reads the mouse's active onboard profile over HID++, lists the
+five sensitivity slots with the active one selected, and writes back the levels you enter
+and the slot you pick. Accepted values are 200–12000 DPI in steps of 50; leave a slot empty
+to turn it off. This is the only setting BatteryHub changes on a device (every other driver
+is read-only), it is done only when you press *Save*, the previous profile is kept in memory
+and restored on failure, and the new profile is read back to verify before the dialog closes.
+Logitech's older mice have no dedicated DPI feature, so this edits the onboard profile sector
+directly, re-deriving its CRC-16. If the mouse has no onboard profile feature, the menu item
+is absent and nothing is written.
+
 Hover for details. Click a device for its battery history, or right-click for the menu: every device (click one to hide or show it), display mode, *Refresh now*, *Start with Windows*, and *Exit*. Levels refresh every 60 seconds (*Check battery every* in the menu changes this), and right away when a device is plugged in or the PC wakes up.
 
 ## Smart Battery Alerts (experimental)

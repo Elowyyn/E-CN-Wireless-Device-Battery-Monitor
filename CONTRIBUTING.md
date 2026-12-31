@@ -49,6 +49,13 @@ Please open an issue with:
 ### Rules for drivers
 
 - **Read-only:** only send requests that read state. Never change settings, lighting or modes.
+  - **One sanctioned exception:** the Logitech mouse sensitivity editor (`src/logitech_dpi.*`,
+    `src/dpi_dialog.*`). Logitech's older mice expose no dedicated DPI feature, so changing
+    sensitivity means writing the onboard profile sector (`0x8100`) and re-deriving its CRC-16.
+    It is still confined to sensitivity levels and the active slot, is only performed when the
+    user presses *Save* in the dialog, keeps a copy of the original profile and restores it if the
+    write or the read-back verification fails, and never touches buttons, lighting or macros. Do
+    not extend this exception to other settings or other drivers without a maintainer decision.
 - **Exact matching:** only talk to devices you recognise by vendor and product ID, or by a
   vendor-specific collection that is unique to the protocol.
 - **Always time out:** a missing device must not stall the poll for more than about a second.

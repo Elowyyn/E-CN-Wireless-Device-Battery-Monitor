@@ -329,3 +329,15 @@ Recent session: {runtime} =
 Historical average: {runtime} =
 Battery health unavailable =
 ~{days} days =
+
+# Mouse sensitivity (DPI) editor
+Sensitivity =
+Sensitivity (DPI)... =
+Sensitivity levels (DPI). Pick the active one. =
+Active =
+Level =
+DPI =
+Level {level}: enter a value from {min} to {max} in steps of 50, or leave it empty. =
+The active level needs a DPI value. =
+Could not save the sensitivity: {reason} =
+Could not read the sensitivity: {reason}\n\nPlug the mouse in and try again. =
